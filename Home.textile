@@ -1,5 +1,3 @@
 
-Please post bug reports on the SourceForge bug tracker.
-http://sourceforge.net/projects/uncrustify/
-
-I don't check the Issues on github with any regularity.
+Please post bug reports on the github bug tracker.
+https://github.com/uncrustify/uncrustify/issues/new
