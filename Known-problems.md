@@ -14,8 +14,8 @@
   avoid this kind of brace placement until this problem is fixed.
 
 - C++ is a notoriously hard to parse language as its
-  > grammar is ambiguous, context-dependent and potentially requires
-    infinite lookahead to resolve some ambiguities.
+  grammar is ambiguous, context-dependent and potentially requires
+  infinite lookahead to resolve some ambiguities.
 
   Currently Uncrustify's parser is not well equipped to handle such edge cases well.
   This construct, for example, is problematic:
