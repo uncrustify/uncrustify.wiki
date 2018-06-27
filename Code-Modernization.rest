@@ -10,11 +10,11 @@ Uncrustify Code Modernization
 Overview
 ========
 
-While working on `#1840`_ recently, I had the need to match a specific series of tokens. It seemed to me that the natural way to do this was to write a function that would accept a list of token types. This in turn got me thinking on how Uncrustify shows its origins as code that was originally written in C, and how much easier it would be if we had overloaded member functions instead of a plethora of free functions.
+While working on `#1840 <https://github.com/uncrustify/uncrustify/pull/1840>`_ recently, I had the need to match a specific series of tokens. It seemed to me that the natural way to do this was to write a function that would accept a list of token types. This in turn got me thinking on how Uncrustify shows its origins as code that was originally written in C, and how much easier it would be if we had overloaded member functions instead of a plethora of free functions.
 
 I think there is some agreement that this would be beneficial, but since any such changes would obviously be substantial, it makes sense to attempt to achieve consensus on where we would like to go before starting on any such effort.
 
-I will be creating an issue for discussion, but it seemed better to create a wiki page to house the current plan, rather than trying to maintain a lengthy document as an issue description.
+I have created `an issue <https://github.com/uncrustify/uncrustify/issues/1843>`_ for discussion, but it seemed better to create a wiki page to house the current plan, rather than trying to maintain a lengthy document as an issue description.
 
 Objective
 =========
@@ -140,7 +140,5 @@ One obvious concern with with these suggested changes is performance:
 There is a legitimate concern that the proposed API would be less performant. However, an experiment_ with godbolt reveals that at least the "fallback" case can plausibly generate the same assembly code. Whether this is true for the preferred case has not yet been tested, especially as doing so will almost certainly require careful construction of a meta-type which statically binds to a list of values in order to allow the compiler to unroll and optimize the code.
 
 .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
-
-.. _#1840: https://github.com/uncrustify/uncrustify/pull/1840
 
 .. _experiment: https://godbolt.org/#g:!((g:!((g:!((h:codeEditor,i:(j:1,lang:c%2B%2B,source:'bool+is(int+x,+int+y)%0A%7B%0A++++return+x+%3D%3D+y%3B%0A%7D%0A%0Atemplate+%3Ctypename...+Vals%3E%0Abool+is(int+x,+int+y,+Vals...+z)%0A%7B%0A++++return+x+%3D%3D+y+%7C%7C+is(x,+z...)%3B%0A%7D%0A%0Abool+foo(int+x)%0A%7B%0A++++return+(x+%3D%3D+3+%7C%7C+x+%3D%3D+4+%7C%7C+x+%3D%3D+5)%3B%0A%7D%0A%0Abool+bar(int+x)%0A%7B%0A++++return+is(x,+3,+4,+5)%3B%0A%7D'),l:'5',n:'0',o:'C%2B%2B+source+%231',t:'0')),k:50,l:'4',n:'0',o:'',s:0,t:'0'),(g:!((g:!((h:compiler,i:(compiler:g73,filters:(b:'0',binary:'1',commentOnly:'0',demangle:'0',directives:'0',execute:'1',intel:'0',trim:'0'),lang:c%2B%2B,libs:!(),options:'-std%3Dc%2B%2B11+-O3',source:1),l:'5',n:'0',o:'x86-64+gcc+7.3+(Editor+%231,+Compiler+%231)+C%2B%2B',t:'0')),k:50,l:'4',m:50,n:'0',o:'',s:0,t:'0'),(g:!((h:output,i:(compiler:1,editor:1,wrap:'1'),l:'5',n:'0',o:'%231+with+x86-64+gcc+7.3',t:'0')),header:(),l:'4',m:50,n:'0',o:'',s:0,t:'0')),k:50,l:'3',n:'0',o:'',t:'0')),l:'2',n:'0',o:'',t:'0')),version:4
