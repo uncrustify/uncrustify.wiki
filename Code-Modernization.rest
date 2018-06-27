@@ -1,0 +1,146 @@
+=============================
+Uncrustify Code Modernization
+=============================
+
+*Proposal: Under Discussion / Not Authoritative*
+
+.. role:: cpp(code)
+  :language: c++
+
+Overview
+========
+
+While working on `#1840`_ recently, I had the need to match a specific series of tokens. It seemed to me that the natural way to do this was to write a function that would accept a list of token types. This in turn got me thinking on how Uncrustify shows its origins as code that was originally written in C, and how much easier it would be if we had overloaded member functions instead of a plethora of free functions.
+
+I think there is some agreement that this would be beneficial, but since any such changes would obviously be substantial, it makes sense to attempt to achieve consensus on where we would like to go before starting on any such effort.
+
+I will be creating an issue for discussion, but it seemed better to create a wiki page to house the current plan, rather than trying to maintain a lengthy document as an issue description.
+
+Objective
+=========
+
+The main goal of this proposal is to improve code clarity by eliminating redundant language and making it easier to discover useful methods through the use of code completion tools commonly found in modern IDE's. The second objective is achieved mainly by converting free functions to member functions. To the first objective, I propose that most of the methods used to introspect tokens will be named :cpp:`is`, with the arguments determining what aspect of the token is being queried (i.e. function overloading).
+
+I also propose, in order to reduce redundancy, use of meta-programming techniques to allow more terse expression of common logic, such as testing a token against a list of types. Although this makes the implementation more complex, these details are mostly invisible to users (where "users" here is e.g. ``space.cpp``, ``combine.cpp``... basically, the code other than the actual implementation of the base types and their utility methods).
+
+Suggested API
+=============
+
+For the moment, I am mainly interested in modernizing :cpp:`chunk_t`.
+
+Before getting to the API, a couple of notes. First, I'm using placeholders instead of actual types for the most part, both for simplicity and clarity, and because the actual types are not yet known for all cases. Second, my current intention is to have everything wrapped in a tag type that holds the actual values as a constant expression in order to allow unrolling. So for example, :cpp:`CT_WORD` (unqualified) is actually a static instance of something like :cpp:`tag_t<c_token_t, c_token_t::CT_WORD>`. Additionally, tags can be combined using :cpp:`operator||` to form a :cpp:`Union`, which acts more or less like a tuple. Flags can additionally be combined using :cpp:`operator&&` to form a new flag which has the bits of both operands.
+
+My currently proposed API (non-exhaustive) is:
+
+:cpp:`chunk_t::is(Union)`:
+  Return :cpp:`true` if :cpp:`is(x)` is true for any :cpp:`x` in any of the :cpp:`Union`'s values. This is a generic helper that allows most expressions of the form :cpp:`pc->is(x) || pc->is(y)` to be written as :cpp:`pc->is(x || y)`.
+
+:cpp:`chunk_t::is_not(Args...)`:
+  Return :cpp:`!is(Args...)`.
+
+:cpp:`chunk_t::is(Flags flags)`:
+  Return :cpp:`(m_flags & flags) == flags`. This means that, in order to be true, *all* of the specified flags must be set.
+
+:cpp:`chunk_t::is(Type)`:
+  Equivalent to :cpp:`chunk_is_token`.
+
+:cpp:`chunk_t::is(MetaType)`:
+  Uses a new enumeration to implement equivalences to e.g. :cpp:`chunk_is_comment`. Likely possible meta-types are :cpp:`CMT_COMMENT`, :cpp:`CMT_NEWLINE`, etc.
+
+:cpp:`chunk_t::is([NextFlags], Type...)`:
+  Tests if this token and following tokens have the specified list of types, using :cpp:`NextFlags` to iterate over following tokens (see :cpp:`next(ScanFlags)`). For example, :cpp:`is(s, CT_TYPE, CT_BYREF)` checks if the current token is a :cpp:`CT_TYPE`, which is followed by a :cpp:`CT_BYREF`.
+
+:cpp:`chunk_t::is(StringLiteral)`:
+  Tests if the token's text is equal to the specified string literal. Equivalent to :cpp:`chunk_is_str`.
+
+:cpp:`chunk_t::next()`:
+  Return the next token.
+
+:cpp:`chunk_t::next(Type)`:
+  Return the first following token which has the specified type. Equivalent to :cpp:`chunk_get_next_type`.
+
+:cpp:`chunk_t::next(ScanFlags)`:
+  Return the "next" token, according to the scan flags. Used to implement equivalences to e.g. :cpp:`chunk_get_next_ncnl`.
+
+:cpp:`chunk_t::type()`:
+  Accessor.
+
+:cpp:`chunk_t::type_name()`:
+  Equivalent to :cpp:`get_token_name(this->type())`.
+
+:cpp:`chunk_ref_t::operator++`:
+  Equivalent to :cpp:`ref = ref->next()`.
+
+:cpp:`chunk_ref_t::operator+=(ScanFlags sf)`:
+  Equivalent to :cpp:`ref = ref->next(sf)`.
+
+Again, this is not exhaustive; rather, it is intended to illustrate an overall "feel" of the proposed API. For brevity, I am intentionally omitting some methods which should obviously follow from the above (for example, :cpp:`prev` equivalents to :cpp:`next`).
+
+Sentinel and Reference Holder
+-----------------------------
+
+One possible concern with moving everything over to member functions is that we lose the null pointer check that is built into the free functions (:cpp:`chunk_is_token` in particular). In order to avoid needing to carefully consider every invocation to be certain that we are not operating on a null pointer, I propose to instead create a chunk pointer type. This type would act like a raw pointer, except with a guarantee that it is never null. Instead, in its "null" state, it would point to a special, statically allocated token which is a :cpp:`CT_NULL`. Conversion of the pointer type to :cpp:`bool`, or comparison against a :cpp:`nullptr_t`, would check if the pointer wrapper points to this token, so that code like :cpp:`if(pc)` continues to function as expected. This would ensure, however, that it is always safe to use :cpp:`operator->` on a token pointer in order to call member functions.
+
+Selected Examples
+=================
+
+.. code:: c++
+
+  // Old
+  if (  chunk_is_token(pc, CT_FUNC_DEF)
+     || chunk_is_token(pc, CT_FUNC_CALL)
+     || chunk_is_token(pc, CT_FUNC_CALL_USER)
+     || chunk_is_token(pc, CT_FUNC_PROTO)) {...}
+
+  // New
+  if (pc->is(CT_FUNC_DEF || CT_FUNC_CALL || CT_FUNC_CALL_USER || CT_FUNC_PROTO)) {...}
+
+.. code:: c++
+
+  // Old
+  tmp = chunk_get_next_ncnl(next);
+  if (chunk_is_token(tmp, CT_AMP))
+  {
+     auto tmp2 = chunk_get_next_ncnl(tmp);
+     if (chunk_is_token(tmp2, CT_WORD))
+     {
+        tmp2 = chunk_get_next_ncnl(tmp2);
+     }
+     if (chunk_is_token(tmp2, CT_PAREN_CLOSE))
+     {
+        tmp2 = chunk_get_next_ncnl(tmp2);
+        if (chunk_is_token(tmp2, CT_SQUARE_OPEN))
+        {...}
+     }
+  }
+
+  // New
+  // Note: S_NCNL is an alias for S_NOT_COMMENT && S_NOT_NEWLINE
+  tmp = next + S_NCNL;
+  if (tmp->is(S_NCNL, CT_AMP, CT_WORD | CF_OPTIONAL, CT_PAREN_CLOSE, CT_SQUARE_OPEN))
+  {...}
+
+
+Performance Considerations
+==========================
+
+One obvious concern with with these suggested changes is performance:
+
+.. code:: c++
+
+  // Old
+  if (pc->type == CT_WORD || pc->type == CT_TYPE) {...}
+
+  // New
+  if (pc->is(CT_WORD || CT_TYPE)) {...}
+
+  // New (fallback)
+  if (pc->is_any_of(CT_WORD, CT_TYPE)) {...}
+
+There is a legitimate concern that the proposed API would be less performant. However, an experiment_ with godbolt reveals that at least the "fallback" case can plausibly generate the same assembly code. Whether this is true for the preferred case has not yet been tested, especially as doing so will almost certainly require careful construction of a meta-type which statically binds to a list of values in order to allow the compiler to unroll and optimize the code.
+
+.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+
+.. _#1840: https://github.com/uncrustify/uncrustify/pull/1840
+
+.. _experiment: https://godbolt.org/#g:!((g:!((g:!((h:codeEditor,i:(j:1,lang:c%2B%2B,source:'bool+is(int+x,+int+y)%0A%7B%0A++++return+x+%3D%3D+y%3B%0A%7D%0A%0Atemplate+%3Ctypename...+Vals%3E%0Abool+is(int+x,+int+y,+Vals...+z)%0A%7B%0A++++return+x+%3D%3D+y+%7C%7C+is(x,+z...)%3B%0A%7D%0A%0Abool+foo(int+x)%0A%7B%0A++++return+(x+%3D%3D+3+%7C%7C+x+%3D%3D+4+%7C%7C+x+%3D%3D+5)%3B%0A%7D%0A%0Abool+bar(int+x)%0A%7B%0A++++return+is(x,+3,+4,+5)%3B%0A%7D'),l:'5',n:'0',o:'C%2B%2B+source+%231',t:'0')),k:50,l:'4',n:'0',o:'',s:0,t:'0'),(g:!((g:!((h:compiler,i:(compiler:g73,filters:(b:'0',binary:'1',commentOnly:'0',demangle:'0',directives:'0',execute:'1',intel:'0',trim:'0'),lang:c%2B%2B,libs:!(),options:'-std%3Dc%2B%2B11+-O3',source:1),l:'5',n:'0',o:'x86-64+gcc+7.3+(Editor+%231,+Compiler+%231)+C%2B%2B',t:'0')),k:50,l:'4',m:50,n:'0',o:'',s:0,t:'0'),(g:!((h:output,i:(compiler:1,editor:1,wrap:'1'),l:'5',n:'0',o:'%231+with+x86-64+gcc+7.3',t:'0')),header:(),l:'4',m:50,n:'0',o:'',s:0,t:'0')),k:50,l:'3',n:'0',o:'',t:'0')),l:'2',n:'0',o:'',t:'0')),version:4
