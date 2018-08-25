@@ -1,6 +1,6 @@
 Uncrustify started as C code, using C naming conventions, and this legacy is evident throughout the code base. However, we are slowly increasing our usage of C++ mechanisms, which has resulted in a somewhat eclectic style of naming conventions. The goal of this page is to describe approximately what this organic change has produced, and to codify it in order to provide guidance for ongoing development in order to establish a degree of consistency.
 
-One significant factor shaping these guidelines is that accessing options has always used the literal name of the option. Initially, this took the form of an enumerator into an option table, which added the prefix ``UO_`. `#1945`_ introduced namespaced "accessor" functions, and `#1852`_ converted these to actual global objects, both of which are named exactly the same as in the configuration file. For clarity, and in order to avoid `repeating the option name <https://en.wikipedia.org/wiki/Don%27t_repeat_yourself>`_, the object names continue to be exactly the names of the options as they appear in the configuration file. Since renaming all the options as they appear in the configuration file would obviously be a Bad Thing, we are at least partially constrained as far as what naming conventions are practical. From the other side, some key developers have strong preferences which contradict this legacy.
+One significant factor shaping these guidelines is that accessing options has always used the literal name of the option. Initially, this took the form of an enumerator into an option table, which added the prefix ``UO_``. `#1945`_ introduced namespaced "accessor" functions, and `#1852`_ converted these to actual global objects, both of which are named exactly the same as in the configuration file. For clarity, and in order to avoid `repeating the option name <https://en.wikipedia.org/wiki/Don%27t_repeat_yourself>`_, the object names continue to be exactly the names of the options as they appear in the configuration file. Since renaming all the options as they appear in the configuration file would obviously be a Bad Thing, we are at least partially constrained as far as what naming conventions are practical. From the other side, some key developers have strong preferences which contradict this legacy.
 
 Accordingly, the naming convention that we use is something of a compromise:
 
@@ -15,3 +15,6 @@ Accordingly, the naming convention that we use is something of a compromise:
 - Enumerator values (or other special constants, as well as "obvious" macros) should use ``NAMES_WITH_UNDERSCORES``, in all upper-case.
 
   - Note that "obvious" macros is specifically intended to exclude macros masquerading as regular functions (such as many of the wrapper macros in `chunk_list.h`).
+
+.. _#1852: https://github.com/uncrustify/uncrustify/pull/1852
+.. _#1945: https://github.com/uncrustify/uncrustify/pull/1945
