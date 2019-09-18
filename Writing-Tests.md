@@ -32,6 +32,9 @@ rather than testing multiple features at once.
 For IARF options, prefer to test both ``remove`` and ``force``,
 with an input file designed so that each will cause a change in output.
 
+When adding tests for bugs,
+prefer to reuse an existing configuration file if possible.
+
 Numbering
 ---------
 
