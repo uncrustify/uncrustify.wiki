@@ -31,7 +31,7 @@ There are four parts to this code:
 - The first part is, of course, matching the first word of the current configuration line to the old option name.
 - The second part is showing a deprecation notice to the user. We use the `OptionWarning` utility class to emit this warning, but, since use of deprecated options is not an error, the warning is `MINOR`. We also reuse the command string and the name member of the new option object, rather than using string literals for these names.
 - Third, since this is a straight rename, we pass the next argument of the configuration line to the new option object to be extracted. Note that this logic is exactly the same as how we usually handle options, except in this case we are directly naming the option object, rather than obtaining the object from the option dictionary.
-- Finally, we return `true` to indicate that we handled the configuration line. By default, the compatibility-mode parsing function returns `false` to indicate that it did not handle the configuration line and that `process_option_line` should continue trying to parse it.
+- Finally, we return `true` to indicate that we handled the configuration line. By default, the *newest* compatibility-mode parsing function returns `false` to indicate that it did not handle the configuration line and that `process_option_line` should continue trying to parse it. All others should call the oldest compatibility-mode parsing function newer than that itself, such that calling any one compatibility-mode parsing function will cascade to all newer compatibility-mode parsing functions.
 
 Altered Options
 ===============
